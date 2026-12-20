@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEON RUSH — 3D Arcade Racing</title>
+<style>
+:root{--cyan:#35e8ff;--pink:#ff3e9d;--glass:rgba(5,12,25,.78)}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050914;color:#fff;font-family:Arial,"Noto Sans TC",sans-serif}
+canvas{display:block}
+button,select{font:inherit}
+#game{position:fixed;inset:0}
+.panel{background:linear-gradient(145deg,rgba(10,23,43,.94),rgba(5,9,20,.88));border:1px solid rgba(53,232,255,.35);box-shadow:0 0 35px rgba(0,190,255,.12);border-radius:18px;backdrop-filter:blur(12px)}
+#menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:22px;background:linear-gradient(90deg,rgba(2,7,17,.88),rgba(2,7,17,.28)),radial-gradient(circle at 75% 45%,rgba(0,180,255,.18),transparent 40%);z-index:5}
+.menu-card{width:min(520px,95vw);padding:30px}
+.logo{font-size:clamp(42px,8vw,72px);font-weight:1000;letter-spacing:4px;line-height:1;color:white;text-shadow:0 0 18px #00cfff,0 0 42px #006aff}
+.logo span{color:var(--pink)}
+.tag{color:#a9c8dc;letter-spacing:5px;font-size:12px;margin:12px 0 28px}
+.menu-row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+select{flex:1;min-width:150px;background:#101e32;color:white;border:1px solid #31506b;padding:12px;border-radius:9px}
+.action{width:100%;padding:15px;margin-top:10px;border:0;border-radius:10px;color:#03111c;font-weight:900;letter-spacing:2px;background:linear-gradient(90deg,var(--cyan),#83f7ff);cursor:pointer;box-shadow:0 0 22px rgba(53,232,255,.22)}
+.action.secondary{background:transparent;color:#c9eefa;border:1px solid #315d78;box-shadow:none}
+.small{font-size:12px;line-height:1.7;color:#9db5c9;margin-top:16px}
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+.hudbox{position:absolute;background:var(--glass);border:1px solid rgba(53,232,255,.32);border-radius:12px;padding:10px 14px;backdrop-filter:blur(8px);text-shadow:0 2px 4px #000}
+#raceInfo{top:16px;left:16px;min-width:125px}
+#position{font-size:26px;font-weight:900;color:var(--cyan)}
+#mapBox{top:16px;right:16px;width:150px;height:110px}
+#map{width:100%;height:100%}
+#speedBox{right:18px;bottom:18px;text-align:right;min-width:175px}
+#speed{font-size:48px;font-weight:900;line-height:1;color:white}
+#speed small{font-size:12px;color:#9ab5ca}
+#gear{color:var(--cyan);font-size:15px}
+#nitroWrap{height:9px;background:#203044;border-radius:9px;overflow:hidden;margin-top:8px}
+#nitro{height:100%;width:100%;background:linear-gradient(90deg,#00bfff,#a7ffff);box-shadow:0 0 12px #00dfff}
+#controlsHint{left:16px;bottom:18px;font-size:12px;color:#c0d8e8}
+#centerMsg{position:absolute;top:38%;width:100%;text-align:center;font-size:clamp(34px,7vw,76px);font-weight:1000;letter-spacing:5px;text-shadow:0 0 25px #00cfff}
+#pause{position:fixed;inset:0;display:none;z-index:6;align-items:center;justify-content:center;background:#020713aa}
+.pause-card{padding:28px;width:min(360px,90vw);text-align:center}
+#touch{display:none;position:fixed;inset:auto 0 18px 0;z-index:4;pointer-events:none;justify-content:space-between;padding:0 16px}
+.touchgroup{display:flex;gap:9px;pointer-events:auto}
+.touchbtn{width:58px;height:58px;border-radius:50%;border:1px solid #75eaff88;background:#06182acc;color:white;font-weight:bold;touch-action:none}
+.touchbtn:active{background:#087b9a}
+#toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);padding:10px 18px;background:#061525dd;border:1px solid var(--cyan);border-radius:10px;display:none;z-index:8}
+@media(max-width:700px){#touch{display:flex}#controlsHint{display:none}#speedBox{bottom:90px;right:10px}#mapBox{width:115px;height:85px}#raceInfo{left:10px;top:10px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="menu">
+  <div class="menu-card panel">
+    <div class="logo">NEON <span>RUSH</span></div>
+    <div class="tag">3D ARCADE RACING EXPERIENCE</div>
+    <div class="menu-row">
+      <select id="trackSelect" aria-label="選擇賽道">
+        <option value="city">NEON CITY · 夜間都市</option>
+        <option value="coast">COASTAL ROAD · 海岸公路</option>
+        <option value="desert">DESERT HIGHWAY · 沙漠公路</option>
+      </select>
+      <select id="difficulty" aria-label="AI 難度">
+        <option value="0.88">EASY</option><option value="1" selected>NORMAL</option><option value="1.12">HARD</option>
+      </select>
+    </div>
+    <button class="action" id="startBtn">START RACE</button>
+    <button class="action secondary" id="howBtn">HOW TO PLAY</button>
+    <div class="small">W / ↑ 加速　 S / ↓ 煞車　 A D / ← → 轉向<br>SPACE 漂移　 SHIFT 氮氣　 C 切換視角　 ESC 暫停<br>單機版本：含 AI 對手。線上多人需要另外部署 WebSocket 伺服器。</div>
+  </div>
+</div>
+<div id="hud">
+  <div id="raceInfo" class="hudbox"><div style="font-size:11px;color:#9bb9cc">POSITION</div><div id="position">1 / 6</div><div id="lap">LAP 1 / 3</div><div id="timer">00:00.0</div></div>
+  <div id="mapBox" class="hudbox"><canvas id="map" width="260" height="180"></canvas></div>
+  <div id="controlsHint" class="hudbox">WASD / 方向鍵：駕駛　SPACE：漂移　SHIFT：氮氣　C：視角</div>
+  <div id="speedBox" class="hudbox"><div id="speed">000 <small>KM/H</small></div><div id="gear">GEAR 1 · CHASE CAM</div><div id="nitroWrap"><div id="nitro"></div></div><div style="font-size:10px;color:#9bb9cc;margin-top:4px">NITRO</div></div>
+  <div id="centerMsg"></div>
+</div>
+<div id="touch">
+  <div class="touchgroup">
+    <button class="touchbtn" data-key="ArrowLeft">◀</button>
+    <button class="touchbtn" data-key="ArrowRight">▶</button>
+  </div>
+  <div class="touchgroup">
+    <button class="touchbtn" data-key="Space">DRIFT</button>
+    <button class="touchbtn" data-key="ShiftLeft">N₂</button>
+    <button class="touchbtn" data-key="ArrowDown">BRAKE</button>
+    <button class="touchbtn" data-key="ArrowUp">GO</button>
+  </div>
+</div>
+<div id="pause"><div class="pause-card panel"><h1>PAUSED</h1><button class="action" id="resumeBtn">RESUME</button><button class="action secondary" id="restartBtn">RESTART</button><button class="action secondary" id="menuBtn">MAIN MENU</button></div></div>
+<div id="toast"></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const $=id=>document.getElementById(id);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x071323);
+scene.fog=new THREE.Fog(0x071323,90,330);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,900);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12;
+$('game').appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0x9dcfff,0x18202b,2.0));
+const sun=new THREE.DirectionalLight(0xffffff,2.3); sun.position.set(-45,75,30); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); scene.add(sun);
+const fill=new THREE.PointLight(0x168dff,65,180); fill.position.set(0,24,0); scene.add(fill);
+
+const keys={}; let running=false,paused=false,finished=false,last=performance.now(),raceTime=0,camMode=0,trackType='city',difficulty=1;
+const camNames=['CHASE CAM','HOOD CAM','COCKPIT CAM','BUMPER CAM'];
+let trackPoints=[],trackCurve,trackLength=0,roadWidth=15,player,opponents=[],nitro=100,lap=1,lastProgress=0,progress=0,playerSpeed=0,steer=0,drifting=false;
+const clock=new THREE.Clock();
+const mat=(color,rough=.55,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+const roadMat=mat(0x202833,.9),lineMat=mat(0xd7e9f2,.7),darkMat=mat(0x101820,.8),cyanMat=new THREE.MeshStandardMaterial({color:0x24dfff,emissive:0x087f9b,emissiveIntensity:2}),redMat=new THREE.MeshStandardMaterial({color:0xff315f,emissive:0x9b092c,emissiveIntensity:1.6});
+const carColors=[0x10cfff,0xff315e,0xffc247,0x8b6cff,0x54e38e,0xffffff,0xff7a29];
+
+function makeCar(color,isPlayer=false){
+ const g=new THREE.Group(); const body=new THREE.Mesh(new THREE.BoxGeometry(2.15,.65,4.25),new THREE.MeshStandardMaterial({color,metalness:.72,roughness:.24}));
+ body.position.y=.85; body.castShadow=true; g.add(body);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.62,.65,1.85),new THREE.MeshPhysicalMaterial({color:0x14283b,metalness:.35,roughness:.15,transparent:true,opacity:.9}));
+ cabin.position.set(0,1.43,-.12); cabin.castShadow=true; g.add(cabin);
+ const hood=new THREE.Mesh(new THREE.BoxGeometry(1.9,.12,1.15),mat(color,.3,.65));hood.position.set(0,1.18,1.25);g.add(hood);
+ const wheels=[];
+ for(const x of [-1.08,1.08])for(const z of [-1.35,1.35]){
+  const w=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.28,18),mat(0x080b10,.9));w.rotation.z=Math.PI/2;w.position.set(x,.48,z);w.castShadow=true;g.add(w);wheels.push(w);
+ }
+ const front=new THREE.Mesh(new THREE.BoxGeometry(1.5,.13,.08),new THREE.MeshBasicMaterial({color:0xdffaff}));front.position.set(0,.95,2.14);g.add(front);
+ const rear=new THREE.Mesh(new THREE.BoxGeometry(1.5,.13,.08),redMat);rear.position.set(0,.95,-2.14);g.add(rear);
+ const spoiler=new THREE.Mesh(new THREE.BoxGeometry(1.8,.1,.35),mat(0x111820,.3,.7));spoiler.position.set(0,1.48,-1.8);g.add(spoiler);
+ if(isPlayer){const glow=new THREE.PointLight(0x18cfff,5,13);glow.position.set(0,1,-2.5);g.add(glow)}
+ g.userData.wheels=wheels;return g;
+}
+function getTrack(type){
+ if(type==='coast')return [[-62,0],[-48,-42],[-10,-61],[40,-53],[66,-18],[58,30],[22,59],[-26,57],[-61,28]];
+ if(type==='desert')return [[-70,0],[-54,-44],[-15,-58],[32,-52],[70,-20],[64,28],[26,58],[-22,64],[-65,35]];
+ return [[-62,0],[-48,-43],[-8,-62],[39,-51],[65,-12],[56,35],[16,61],[-31,53],[-65,25]];
+}
+function buildTrack(type){
+ trackType=type; trackPoints=getTrack(type).map(p=>new THREE.Vector3(p[0],0,p[1]));trackCurve=new THREE.CatmullRomCurve3(trackPoints,true,'catmullrom',.18);trackLength=trackCurve.getLength();
+ const old=scene.getObjectByName('world');if(old)scene.remove(old);
+ const world=new THREE.Group();world.name='world';scene.add(world);
+ const groundColor=type==='coast'?0x254a42:type==='desert'?0x8d6b42:0x101c2d;
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(650,650),mat(groundColor,1));ground.rotation.x=-Math.PI/2;ground.position.y=-.25;ground.receiveShadow=true;world.add(ground);
+ const samples=220, verts=[],uv=[],indices=[];
+ for(let i=0;i<=samples;i++){const t=i/samples,p=trackCurve.getPointAt(t),tan=trackCurve.getTangentAt(t),side=new THREE.Vector3(-tan.z,0,tan.x);
+  for(const s of [-roadWidth/2,roadWidth/2]){const v=p.clone().addScaledVector(side,s);verts.push(v.x,.02,v.z);uv.push(i/samples,s/roadWidth)}
+  if(i<samples){let a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2)}
+ }
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(indices);geo.computeVertexNormals();
+ const road=new THREE.Mesh(geo,roadMat);road.receiveShadow=true;world.add(road);
+ // edge lines
+ for(const sideSign of [-1,1]){
+  const pts=[];for(let i=0;i<=samples;i++){const p=trackCurve.getPointAt(i/samples),tan=trackCurve.getTangentAt(i/samples),side=new THREE.Vector3(-tan.z,0,tan.x);pts.push(p.clone().addScaledVector(side,sideSign*(roadWidth/2-.45)).setY(.07))}
+  const line=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),samples,.12,6,false),sideSign===1?cyanMat:lineMat);world.add(line);
+ }
+ // dashed centre markers
+ for(let i=0;i<100;i+=2){const p=trackCurve.getPointAt(i/100),tan=trackCurve.getTangentAt(i/100);const dash=new THREE.Mesh(new THREE.BoxGeometry(.22,.035,2.0),lineMat);dash.position.copy(p);dash.position.y=.055;dash.rotation.y=Math.atan2(tan.x,tan.z);world.add(dash)}
+ // barriers and scenery
+ for(let i=0;i<120;i+=2){const t=i/120,p=trackCurve.getPointAt(t),tan=trackCurve.getTangentAt(t),side=new THREE.Vector3(-tan.z,0,tan.x);
+  for(const sign of [-1,1]){const q=p.clone().addScaledVector(side,sign*(roadWidth/2+1.1));const rail=new THREE.Mesh(new THREE.BoxGeometry(.35,.8,2.2),mat(type==='city'?0x26394a:0x6d747a,.5,.4));rail.position.set(q.x,.48,q.z);world.add(rail);
+   if(i%6===0){const post=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,2.5,8),mat(0x26323d));post.position.set(q.x,1.2,q.z);world.add(post)}
+  }
+ }
+ // start/finish stripe
+ const start=trackCurve.getPointAt(0),tan=trackCurve.getTangentAt(0);const stripe=new THREE.Mesh(new THREE.BoxGeometry(roadWidth,.04,1.3),new THREE.MeshBasicMaterial({color:0xffffff}));stripe.position.copy(start);stripe.position.y=.09;stripe.rotation.y=Math.atan2(tan.x,tan.z);world.add(stripe);
+ // scenic objects
+ const bldgMat=mat(type==='desert'?0xb68a55:type==='coast'?0x496e70:0x243d59,.8);
+ for(let i=0;i<90;i++){const t=(i/90),p=trackCurve.getPointAt(t),tan=trackCurve.getTangentAt(t),side=new THREE.Vector3(-tan.z,0,tan.x),sign=i%2?1:-1;
+  const q=p.clone().addScaledVector(side,roadWidth/2+12+Math.random()*24);
+  if(type==='city'){const h=8+Math.random()*35,w=5+Math.random()*9;const building=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),bldgMat);building.position.set(q.x,h/2-0.2,q.z);building.castShadow=true;world.add(building);
+   const win=new THREE.Mesh(new THREE.BoxGeometry(w*.8,.12,w*.8),new THREE.MeshBasicMaterial({color:i%3?0x18bddd:0xff3e9d}));win.position.set(q.x,h*.65,q.z);world.add(win);
+  }else{const r=type==='desert'?2+Math.random()*5:2+Math.random()*4;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,2.5,6),mat(0x55402b));trunk.position.set(q.x,1,q.z);world.add(trunk);const crown=new THREE.Mesh(new THREE.ConeGeometry(r,5,7),mat(type==='desert'?0x88734b:0x286b55));crown.position.set(q.x,4,q.z);world.add(crown)}
+ }
+ // overhead lights for city
+ if(type==='city')for(let i=0;i<16;i++){const p=trackCurve.getPointAt(i/16),tan=trackCurve.getTangentAt(i/16),side=new THREE.Vector3(-tan.z,0,tan.x);const q=p.clone().addScaledVector(side,roadWidth/2+3);
+  const lamp=new THREE.PointLight(i%2?0x18cfff:0xff398d,35,28);lamp.position.set(q.x,7,q.z);world.add(lamp)}
+}
+function resetRace(){
+ opponents.forEach(o=>scene.remove(o.mesh));opponents=[];if(player)scene.remove(player);
+ player=makeCar(0x08cfff,true);scene.add(player);
+ const start=trackCurve.getPointAt(.015),tan=trackCurve.getTangentAt(.015);player.position.copy(start);player.position.y=0;player.rotation.y=Math.atan2(tan.x,tan.z);
+ for(let i=0;i<5;i++){const mesh=makeCar(carColors[i+1]);scene.add(mesh);opponents.push({mesh,t:(.015-i*.009+1)%1,speed:(.00022+Math.random()*.000035)*difficulty,offset:(i%2?1:-1)*(2.5+Math.floor(i/2)*2.2),lap:1})}
+ playerSpeed=0;nitro=100;lap=1;progress=.015;lastProgress=.015;raceTime=0;finished=false;camMode=0;
+}
+function placeOnTrack(obj,t,offset=0){const p=trackCurve.getPointAt((t+1)%1),tan=trackCurve.getTangentAt((t+1)%1),side=new THREE.Vector3(-tan.z,0,tan.x);obj.position.copy(p).addScaledVector(side,offset);obj.position.y=0;obj.rotation.y=Math.atan2(tan.x,tan.z)}
+function startRace(){trackType=$('trackSelect').value;difficulty=Number($('difficulty').value);buildTrack(trackType);resetRace();running=true;paused=false;$('menu').style.display='none';$('pause').style.display='none';$('hud').style.display='block';$('centerMsg').textContent='3';let n=3;const id=setInterval(()=>{n--;if(n>0)$('centerMsg').textContent=n;else{$('centerMsg').textContent='GO!';setTimeout(()=>{$('centerMsg').textContent=''},700);clearInterval(id)}},700)}
+function showToast(s){$('toast').textContent=s;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2300)}
+function cameraUpdate(dt){
+ const p=player.position,forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
+ let targetPos,targetLook;
+ if(camMode===0){targetPos=p.clone().addScaledVector(forward,-10).add(new THREE.Vector3(0,5.3,0));targetLook=p.clone().addScaledVector(forward,5).add(new THREE.Vector3(0,1.3,0))}
+ if(camMode===1){targetPos=p.clone().addScaledVector(forward,1.0).add(new THREE.Vector3(0,1.8,0));targetLook=p.clone().addScaledVector(forward,22).add(new THREE.Vector3(0,1,0))}
+ if(camMode===2){targetPos=p.clone().addScaledVector(forward,.05).add(new THREE.Vector3(0,1.45,0));targetLook=p.clone().addScaledVector(forward,25).add(new THREE.Vector3(0,1.4,0))}
+ if(camMode===3){targetPos=p.clone().addScaledVector(forward,2.4).add(new THREE.Vector3(0,.75,0));targetLook=p.clone().addScaledVector(forward,28).add(new THREE.Vector3(0,.8,0))}
+ camera.position.lerp(targetPos,1-Math.pow(.001,dt));camera.lookAt(targetLook);
+ camera.fov=THREE.MathUtils.lerp(camera.fov,68+playerSpeed*.12,Math.min(1,dt*3));camera.updateProjectionMatrix();
+}
+function nearestProgress(pos){let best=0,dist=1e9;for(let i=0;i<160;i++){const p=trackCurve.getPointAt(i/160),d=p.distanceToSquared(pos);if(d<dist){dist=d;best=i/160}}return best}
+function drawMap(){const c=$('map'),ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);ctx.strokeStyle='#31546a';ctx.lineWidth=13;ctx.beginPath();for(let i=0;i<=150;i++){const p=trackCurve.getPointAt(i/150),x=130+p.x*1.35,y=90+p.z*1.15;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();ctx.stroke();ctx.strokeStyle='#b7e8f5';ctx.lineWidth=1.5;ctx.stroke();function dot(obj,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(130+obj.position.x*1.35,90+obj.position.z*1.15,5,0,Math.PI*2);ctx.fill()}dot(player,'#35e8ff');opponents.forEach(o=>dot(o.mesh,'#ff4b83'))}
+function update(dt){
+ if(!running||paused||finished)return;
+ raceTime+=dt;
+ const accel=keys.ArrowUp||keys.KeyW,brake=keys.ArrowDown||keys.KeyS,left=keys.ArrowLeft||keys.KeyA,right=keys.ArrowRight||keys.KeyD;
+ const drift=keys.Space,nitroOn=(keys.ShiftLeft||keys.ShiftRight)&&nitro>0;
+ if(accel)playerSpeed+=31*dt;else playerSpeed-=9*dt;if(brake)playerSpeed-=48*dt;
+ if(nitroOn&&playerSpeed>8){playerSpeed+=42*dt;nitro-=25*dt}else nitro=Math.min(100,nitro+7*dt);
+ playerSpeed=THREE.MathUtils.clamp(playerSpeed,0,drift?58:48);
+ const turn=(right?1:0)-(left?1:0);const steerPower=(.45+playerSpeed/48)*dt*(drift?1.45:1);
+ player.rotation.y+=turn*steerPower*(playerSpeed/18);
+ const forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));player.position.addScaledVector(forward,playerSpeed*dt*.72);
+ // keep car on road with soft penalty
+ const near=nearestProgress(player.position),center=trackCurve.getPointAt(near),distance=player.position.distanceTo(center);
+ if(distance>roadWidth*.55){playerSpeed*=Math.max(.90,1-dt*1.7);player.position.lerp(center,Math.min(.05,dt*.7))}
+ player.userData.wheels.forEach(w=>w.rotation.x+=playerSpeed*dt*1.7);
+ // track progress and laps
+ const delta=near-lastProgress;if(delta<-.7)lap++;if(delta>.7)lap--;lastProgress=near;progress=near;
+ if(lap>3){lap=3;finished=true;showResults()}
+ opponents.forEach(o=>{o.t=(o.t+o.speed*dt*60)%1;placeOnTrack(o.mesh,o.t,o.offset);o.mesh.userData.wheels.forEach(w=>w.rotation.x+=o.speed*dt*6000)});
+ const myScore=(lap-1)+near;let rank=1;opponents.forEach(o=>{const score=(o.t<.03&&near>.9?1:0)+o.t;if(score>myScore)rank++});
+ $('position').textContent=rank+' / 6';$('lap').textContent='LAP '+Math.min(lap,3)+' / 3';$('timer').textContent=new Date(raceTime*1000).toISOString().substring(14,22);
+ $('speed').innerHTML=String(Math.round(playerSpeed*4.2)).padStart(3,'0')+' <small>KM/H</small>';
+ $('gear').textContent='GEAR '+Math.max(1,Math.min(6,Math.ceil(playerSpeed/9)))+' · '+camNames[camMode];
+ $('nitro').style.width=nitro+'%';drawMap();cameraUpdate(dt);
+}
+function showResults(){running=false;$('centerMsg').innerHTML='FINISH<br><span style="font-size:20px">TIME '+$('timer').textContent+'</span><br><button id="again" class="action" style="width:210px">RACE AGAIN</button><button id="back" class="action secondary" style="width:210px">MAIN MENU</button>'; $('centerMsg').style.top='28%';$('again').onclick=startRace;$('back').onclick=()=>{$('hud').style.display='none';$('menu').style.display='flex';$('centerMsg').textContent='';$('centerMsg').style.top='38%'};}
+function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-last)/1000);last=now;update(dt);renderer.render(scene,camera)}
+function togglePause(){if(!running)return;paused=!paused;$('pause').style.display=paused?'flex':'none'}
+$('startBtn').onclick=startRace;$('resumeBtn').onclick=togglePause;$('restartBtn').onclick=startRace;$('menuBtn').onclick=()=>{running=false;paused=false;$('pause').style.display='none';$('hud').style.display='none';$('menu').style.display='flex';$('centerMsg').textContent=''};
+$('howBtn').onclick=()=>showToast('WASD 駕駛 · SPACE 漂移 · SHIFT 氮氣 · C 切換視角');
+addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.code==='KeyC'&&!e.repeat){camMode=(camMode+1)%4;showToast(camNames[camMode])}if(e.code==='Escape')togglePause()});
+addEventListener('keyup',e=>keys[e.code]=false);
+document.querySelectorAll('.touchbtn').forEach(b=>{const k=b.dataset.key;const on=e=>{e.preventDefault();keys[k]=true};const off=e=>{e.preventDefault();keys[k]=false};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off)});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.8))});
+buildTrack('city');resetRace();placeOnTrack(player,.015);camera.position.set(0,12,-18);camera.lookAt(0,0,0);requestAnimationFrame(animate);
+</script>
+</body>
+</html>
